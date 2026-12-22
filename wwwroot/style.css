@@ -1,0 +1,60 @@
+:root {
+    color-scheme: light dark;
+    --background: light-dark(#f5f6f4, #151816);
+    --card: light-dark(#ffffff, #1f2421);
+    --text: light-dark(#1d2420, #e6ebe7);
+    --muted: light-dark(#5c6861, #9ba8a0);
+    --line: light-dark(#d9dfda, #353d38);
+    --accent: light-dark(#1f6b45, #7fd0a4);
+    --on-accent: light-dark(#ffffff, #10241a);
+    --error: light-dark(#a3271f, #ff9d94);
+}
+
+* { box-sizing: border-box; }
+
+body {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 1rem;
+    background: var(--background);
+    color: var(--text);
+    font: 1rem/1.5 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.1rem; }
+h2 { font-size: 1.5rem; line-height: 1.25; }
+h3 { font-size: 1.05rem; }
+a { color: var(--accent); }
+.muted { color: var(--muted); font-size: .9rem; }
+
+header, nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
+nav { margin: 1.5rem 0 .75rem; }
+nav a { padding: .25rem 0; }
+footer { margin-top: 1.5rem; }
+
+section {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: .75rem;
+}
+
+ul { margin: .5rem 0 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: .25rem 0; border-top: 1px solid var(--line); }
+.time { flex: none; font-variant-numeric: tabular-nums; }
+.what { flex: 1; min-width: 0; }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: .75rem; }
+.wide { grid-column: 1 / -1; }
+label { min-width: 0; font-size: .9rem; }
+
+input, select, button { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border-radius: .5rem; font: inherit; }
+input, select { font-size: 1rem; background: var(--background); color: var(--text); border: 1px solid var(--line); }
+button { background: var(--accent); color: var(--on-accent); border: 0; font-weight: 600; cursor: pointer; }
+button.plain { width: auto; padding: .5rem 0; background: none; color: var(--error); font-weight: 400; text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.error { margin-top: 1rem; padding: .75rem 1rem; color: var(--error); border: 1px solid; border-radius: .5rem; }

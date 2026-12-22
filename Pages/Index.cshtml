@@ -1,0 +1,172 @@
+@page
+@model IndexModel
+@{
+    string Link(DateOnly day) => $"/?day={day:yyyy-MM-dd}";
+
+    // After an error the form keeps what the person entered.
+    string? Entered(string name) => Request.HasFormContentType ? Request.Form[name].ToString() : null;
+
+    var midnight = Model.Day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+    var steps = Enumerable.Range(0, 24 * 60 / BookingRules.StepMinutes + 1)
+        .Select(step => BookingRules.FormatTime(TimeSpan.FromMinutes(step * BookingRules.StepMinutes))).ToList();
+    var start = Entered("start") ?? "09:00";
+    var end = Entered("end") ?? "10:00";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Room booking, @Model.Day.ToString("d MMMM yyyy")</title>
+    <link rel="stylesheet" href="/style.css" asp-append-version="true">
+</head>
+<body>
+<header>
+    <h1>Room booking</h1>
+    @if (Model.UserId is null)
+    {
+        <a href="/.smallrun/login?next=@Uri.EscapeDataString(Link(Model.Day))">Sign in</a>
+    }
+    else
+    {
+        <span>@Model.UserName · <a href="/.smallrun/logout">Sign out</a></span>
+    }
+</header>
+<main>
+    <nav aria-label="Day">
+        <a href="@Link(Model.Day.AddDays(-1))">← Day before</a>
+        <a href="@Link(Model.Day.AddDays(1))">Day after →</a>
+    </nav>
+    <h2>@Model.Day.ToString("dddd, d MMMM yyyy")</h2>
+    <p class="muted">All times are UTC.@if (Model.Day != IndexModel.Today) { <text> <a href="/">Go to today</a></text> }</p>
+
+    @if (Model.Error is not null)
+    {
+        <p class="error" role="alert">@Model.Error</p>
+    }
+
+    @if (Model.Rooms.Count == 0)
+    {
+        <p>There are no rooms yet.</p>
+    }
+    @foreach (var room in Model.Rooms)
+    {
+        <section>
+            <h3>@room.Name</h3>
+            @if (!Model.Bookings[room.Id].Any())
+            {
+                <p class="muted">Free all day</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var booking in Model.Bookings[room.Id])
+                    {
+                        <li>
+                            <span class="time">@BookingRules.FormatTime(booking.Start - midnight)–@BookingRules.FormatTime(booking.End - midnight)</span>
+                            @if (Model.UserId is null)
+                            {
+                                <span class="what">Taken</span>
+                            }
+                            else
+                            {
+                                <span class="what">@booking.Title <span class="muted">@booking.UserName</span></span>
+                            }
+                            @if (booking.UserId == Model.UserId)
+                            {
+                                <form method="post" asp-page-handler="Cancel">
+                                    <input type="hidden" name="id" value="@booking.Id">
+                                    <input type="hidden" name="day" value="@Model.Day.ToString("yyyy-MM-dd")">
+                                    <button class="plain" aria-label="Cancel @booking.Title">Cancel</button>
+                                </form>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+
+    <section>
+        <h3>Book a room</h3>
+        @if (Model.UserId is null)
+        {
+            <p><a href="/.smallrun/login?next=@Uri.EscapeDataString(Link(Model.Day))">Sign in to book a room</a></p>
+        }
+        else
+        {
+            <form method="post" asp-page-handler="Book" class="fields">
+                <label class="wide">Title
+                    <input name="title" required maxlength="@BookingRules.MaxTitleLength" value="@Entered("title")">
+                </label>
+                <label>Room
+                    <select name="roomId" required>
+                        @foreach (var room in Model.Rooms)
+                        {
+                            <option value="@room.Id" selected="@(room.Id.ToString() == Entered("roomId"))">@room.Name</option>
+                        }
+                    </select>
+                </label>
+                <label>Day
+                    <input type="date" name="day" required
+                           min="@IndexModel.Today.ToString("yyyy-MM-dd")"
+                           max="@IndexModel.Today.AddDays(BookingRules.MaxDaysAhead).ToString("yyyy-MM-dd")"
+                           value="@Model.Day.ToString("yyyy-MM-dd")">
+                </label>
+                <label>Start (UTC)
+                    <select name="start">
+                        @foreach (var time in steps.SkipLast(1))
+                        {
+                            <option selected="@(time == start)">@time</option>
+                        }
+                    </select>
+                </label>
+                <label>End (UTC)
+                    <select name="end">
+                        @foreach (var time in steps.Skip(1))
+                        {
+                            <option selected="@(time == end)">@time</option>
+                        }
+                    </select>
+                </label>
+                <button class="wide">Book</button>
+                <p class="muted wide">At most @BookingRules.MaxHours hours, and at most @BookingRules.MaxDaysAhead days ahead.</p>
+            </form>
+        }
+    </section>
+
+    @if (Model.IsAdmin)
+    {
+        <section>
+            <h3>Manage rooms</h3>
+            <p class="muted">Removing a room also removes its bookings.</p>
+            <ul>
+                @foreach (var room in Model.Rooms)
+                {
+                    <li>
+                        <span class="what">@room.Name</span>
+                        <form method="post" asp-page-handler="RemoveRoom">
+                            <input type="hidden" name="roomId" value="@room.Id">
+                            <input type="hidden" name="day" value="@Model.Day.ToString("yyyy-MM-dd")">
+                            <button class="plain" aria-label="Remove @room.Name">Remove</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+            <form method="post" asp-page-handler="AddRoom" class="fields">
+                <input type="hidden" name="day" value="@Model.Day.ToString("yyyy-MM-dd")">
+                <label class="wide">New room
+                    <input name="name" required maxlength="@BookingRules.MaxRoomNameLength" value="@Entered("name")">
+                </label>
+                <button class="wide">Add room</button>
+            </form>
+        </section>
+    }
+</main>
+@if (Model.UserId is not null)
+{
+    <footer class="muted">Your user id: <code>@Model.UserId</code></footer>
+}
+</body>
+</html>

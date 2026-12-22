@@ -1,0 +1,9 @@
+runtime: dotnet@10
+database: postgres
+
+env:
+  # The user id of the person who adds and removes rooms. Empty until the secret is set.
+  ADMIN_USER_ID: ${secrets.ADMIN_USER_ID}
+
+health:
+  path: /healthz
